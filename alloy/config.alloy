@@ -40,8 +40,9 @@ prometheus.scrape "mythical" {
     // Scrape from the mythical requester and server services, and add them to the 'mythical' group with their service
     // names.
     targets = [
-        {"__address__" = "mythical-server:4000", group = "mythical", service = "mythical-server"},
-        {"__address__" = "mythical-requester:4001", group = "mythical", service = "mythical-requester"},
+        // The Mythical services are not part of this stack.
+        // {"__address__" = "mythical-server:4000", group = "mythical", service = "mythical-server"},
+        // {"__address__" = "mythical-requester:4001", group = "mythical", service = "mythical-requester"},
     ]
     // We need a scrape interval and timeout of 2s as we want reactive metric data.
     scrape_interval = "2s"
@@ -57,9 +58,9 @@ prometheus.scrape "beyla_infra" {
     // The targets array allows us to specify which service targets to scrape from.
     // Define the address to scrape from, and add a 'group' and 'service' label for each target.
     targets = [
-        {"__address__" = "beyla-requester:9090", group = "beyla", service = "beyla-requester"},
-        {"__address__" = "beyla-server:9090", group = "beyla", service = "beyla-server"},
-        {"__address__" = "beyla-recorder:9090", group = "beyla", service = "beyla-recorder"},
+        // {"__address__" = "beyla-requester:9090", group = "beyla", service = "beyla-requester"},
+        // {"__address__" = "beyla-server:9090", group = "beyla", service = "beyla-server"},
+        // {"__address__" = "beyla-recorder:9090", group = "beyla", service = "beyla-recorder"},
         // Beyla instrumenting the go-fiber-app test application (see e2e-tests).
         {"__address__" = "beyla:9090", group = "beyla", service = "go-fiber-app"},
     ]
