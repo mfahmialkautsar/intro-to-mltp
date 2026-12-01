@@ -381,15 +381,28 @@ otelcol.exporter.loki "autologging" {
 // The Loki processor allows us to accept a correctly formatted Loki log and mutate it into
 // a set of fields for output.
 loki.process "autologging" {
-    // The JSON stage simply extracts the `body` (the actual logline) from the Loki log, ignoring
-    // all other fields.
+    // The JSON stage extracts the `body` (the actual logline) from the Loki log, plus the trace and
+    // span IDs so they can be stored as structured metadata.
     stage.json {
-        expressions = { "body" = "" }
+        expressions = {
+            "body"    = "",
+            "traceId" = "traceId",
+            "spanId"  = "spanId",
+        }
     }
     // The output stage takes the body (the main logline) and uses this as the source for the output
     // logline. In this case, it essentially turns it into logfmt.
     stage.output {
         source = "body"
+    }
+
+    // Keep the IDs as structured metadata so logs can be filtered by, and linked to, their trace
+    // (`{job="alloy"} | trace_id="<id>"`). Requires `allow_structured_metadata` in Loki.
+    stage.structured_metadata {
+        values = {
+            trace_id = "traceId",
+            span_id  = "spanId",
+        }
     }
 
     // Finally send the processed logline onto the Loki exporter.

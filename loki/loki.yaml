@@ -9,8 +9,10 @@ server:
 # The limits configuration block allows default global and per-tenant limits to be set (which can be altered in an
 # overrides block). In this case, volume usage is be enabled globally (as there is one tenant).
 # This is used by the Logs Explorer app in Grafana.
+# Structured metadata is also enabled, as Alloy stores trace_id and span_id with the trace-derived logs.
 limits_config:
   volume_enabled: true
+  allow_structured_metadata: true
 
 # The common block is used to set options for all of the components that make up Loki. These can be overridden using
 # the specific configuration blocks for each component.

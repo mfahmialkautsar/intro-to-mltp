@@ -9,8 +9,14 @@ datasources:
     jsonData:
       derivedFields:
         - datasourceUid: tempo
-          matcherRegex: "^.*?traceI[d|D]=(\\w+).*$"
-          name: traceId
+          matcherRegex: ".*?trace_*[i|I][d|D]\"*[:|=] *\"*(\\w+).*"
+          name: trace_id
+          url: '$${__value.raw}'
+        # Alloy stores the trace ID of its trace-derived logs as structured metadata.
+        - datasourceUid: tempo
+          matcherType: label
+          matcherLabel: trace_id
+          name: trace_id_metadata
           url: '$${__value.raw}'
 
   - name: Tempo
