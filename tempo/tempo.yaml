@@ -16,6 +16,7 @@ server:
 
 # The distributor receives incoming trace span data for the system.
 distributor:
+  max_attribute_bytes: 1048576
   receivers:             # This configuration will listen on all ports and protocols that tempo is capable of.
     jaeger:              # The receivers all come from the OpenTelemetry collector.  More configuration information can
       protocols:         # be found there: https://github.com/open-telemetry/opentelemetry-collector/tree/main/receiver
@@ -119,6 +120,11 @@ overrides:
     metrics_generator:
       processors: [service-graphs, span-metrics] # enables metrics generator (local-blocks removed in Tempo 3.0)
       generate_native_histograms: both
+
+# Allow metrics queries over long time ranges (366 days).
+query_frontend:
+  metrics:
+    max_duration: 8784h
 
 # Disable usage statistics reporting to Grafana Labs.
 usage_report:
