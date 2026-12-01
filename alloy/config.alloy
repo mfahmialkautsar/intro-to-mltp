@@ -60,6 +60,8 @@ prometheus.scrape "beyla_infra" {
         {"__address__" = "beyla-requester:9090", group = "beyla", service = "beyla-requester"},
         {"__address__" = "beyla-server:9090", group = "beyla", service = "beyla-server"},
         {"__address__" = "beyla-recorder:9090", group = "beyla", service = "beyla-recorder"},
+        // Beyla instrumenting the go-fiber-app test application (see e2e-tests).
+        {"__address__" = "beyla:9090", group = "beyla", service = "go-fiber-app"},
     ]
 
     // Scrape all of these services every 15 seconds.
@@ -111,6 +113,46 @@ prometheus.remote_write "mimir" {
 
 ///////////////////////////////////////////////////////////////////////////////
 // Logging
+
+// Discover every running container through the Docker socket. The short refresh interval picks up
+// newly started containers (e.g. ones created by the e2e tests) quickly.
+discovery.docker "containers" {
+    host             = "unix:///var/run/docker.sock"
+    refresh_interval = "5s"
+}
+
+// Turn Docker metadata into Loki labels. Docker container names have a leading "/" which is stripped.
+discovery.relabel "docker_containers" {
+    targets = discovery.docker.containers.targets
+
+    rule {
+        source_labels = ["__meta_docker_container_name"]
+        regex         = "/(.*)"
+        target_label  = "container_name"
+    }
+
+    rule {
+        source_labels = ["__meta_docker_container_image_name"]
+        target_label  = "image"
+    }
+}
+
+// Tail stdout and stderr of every discovered container.
+loki.source.docker "all_containers" {
+    host       = "unix:///var/run/docker.sock"
+    targets    = discovery.relabel.docker_containers.output
+    forward_to = [loki.process.docker_logs.receiver]
+}
+
+// Give all container logs a common `job` label, distinct from the trace-derived logs (job="alloy").
+loki.process "docker_logs" {
+    stage.static_labels {
+        values = {
+            job = "docker",
+        }
+    }
+    forward_to = [loki.write.mythical.receiver]
+}
 
 // The Loki receiver is used to ingest logs from the mythical application via Loki's HTTP REST API.
 loki.source.api "mythical" {
@@ -231,6 +273,10 @@ otelcol.receiver.otlp "otlp_receiver" {
         ]
         // Route any incoming OTLP metrics directly to the batch processor.
         metrics = [
+            otelcol.processor.batch.default.input,
+        ]
+        // Route any incoming OTLP logs to the batch processor too.
+        logs = [
             otelcol.processor.batch.default.input,
         ]
     }

@@ -19,6 +19,8 @@ services:
     volumes:
       - "./alloy/config.alloy:/etc/alloy/config.alloy"
       - "./alloy/endpoints.json:/etc/alloy/endpoints.json"
+      # Lets Alloy discover and tail the logs of every container (see loki.source.docker).
+      - "/var/run/docker.sock:/var/run/docker.sock"
     command: [
       "run",
       "--server.http.listen-addr=0.0.0.0:12345",
@@ -215,3 +217,32 @@ services:
       - K6_PROMETHEUS_RW_TREND_AS_NATIVE_HISTOGRAM=true
     restart: unless-stopped
     command: ["run", "-o", "experimental-prometheus-rw", "/scripts/mythical-loadtest.js"]
+
+  # Beyla instruments the go-fiber-app via eBPF using host PID namespace.
+  # It uses the compose network (not host network) so OTLP is sent to alloy:4317.
+  # pid: host lets Beyla see all processes on the host for eBPF uprobe attachment.
+  # privileged: true grants the kernel capabilities required for eBPF.
+  beyla:
+    image: grafana/beyla:3.19.0
+    pid: "host"
+    privileged: true
+    command:
+      - /beyla
+    volumes:
+      - ./beyla/:/configs
+      - /sys/kernel/debug:/sys/kernel/debug
+    environment:
+      BEYLA_CONFIG_PATH: "/configs/config.yaml"
+      BEYLA_LOG_ENRICHER: "true"
+      BEYLA_EXECUTABLE_NAME: "main"
+      BEYLA_SERVICE_NAMESPACE: "go-fiber-app-namespace"
+      BEYLA_PROMETHEUS_PORT: "9090"
+      BEYLA_BPF_TRACK_REQUEST_HEADERS: "true"
+      BEYLA_BPF_CONTEXT_PROPAGATION: "all"
+      BEYLA_PRINT_TRACES: "true"
+      BEYLA_LOG_LEVEL: "info"
+      BEYLA_SKIP_GO_SPECIFIC_TRACERS: "true"
+      OTEL_SERVICE_NAME: "go-fiber-app"
+      OTEL_EXPORTER_OTLP_TRACES_INSECURE: "true"
+      OTEL_EXPORTER_OTLP_PROTOCOL: "grpc"
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: "http://alloy:4317"
